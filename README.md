@@ -79,6 +79,23 @@ Prerequisite: Docker Desktop running.
 3. Open app:
    - `http://localhost:3001`
 
+## Deploy on Render
+
+This repo includes a Render Blueprint file: [render.yaml](/Users/lawans/Documents/02_Misc/ocr-compare-er/render.yaml).
+
+1. Push this repo to GitHub.
+2. In Render, choose **New +** → **Blueprint**.
+3. Connect the repo and deploy.
+4. In Render service environment, set:
+   - `AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT`
+   - `AZURE_DOCUMENT_INTELLIGENCE_KEY`
+5. After deploy, open the Render service URL.
+
+Notes:
+- `PORT` is provided automatically by Render.
+- `AZURE_DOCUMENT_INTELLIGENCE_MODEL` defaults to `prebuilt-read`.
+- `TESSERACT_LANG` defaults to `eng`.
+
 ## API (tiny surface)
 
 - `POST /api/manifest/load`

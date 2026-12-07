@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: iiif-ocr-compare
+    runtime: docker
+    plan: starter
+    autoDeploy: true
+    healthCheckPath: /
+    envVars:
+      - key: AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT
+        sync: false
+      - key: AZURE_DOCUMENT_INTELLIGENCE_KEY
+        sync: false
+      - key: AZURE_DOCUMENT_INTELLIGENCE_MODEL
+        value: prebuilt-read
+      - key: TESSERACT_LANG
+        value: eng
