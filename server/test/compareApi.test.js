@@ -30,4 +30,39 @@ describe("POST /api/ocr/compare", () => {
     });
     expect(response.body.runId).toBeTypeOf("string");
   });
+
+  it("returns IIIF-style search hits for OCR word boxes", async () => {
+    const app = createApp({
+      azureOcr: async () => ({
+        text: "hello world",
+        words: [
+          {
+            text: "hello",
+            polygon: [
+              { x: 10, y: 20 },
+              { x: 30, y: 20 },
+              { x: 30, y: 40 },
+              { x: 10, y: 40 }
+            ]
+          }
+        ]
+      }),
+      tesseractOcr: async () => "hello world"
+    });
+
+    const compareResponse = await request(app)
+      .post("/api/ocr/compare")
+      .send({
+        pageId: "canvas-1",
+        pageLabel: "Page 1",
+        imageUrl: "https://example.com/image.jpg"
+      });
+
+    const searchResponse = await request(app).get(`/api/iiif/search?runId=${compareResponse.body.runId}&q=hello`);
+
+    expect(searchResponse.status).toBe(200);
+    expect(searchResponse.body.resources).toHaveLength(1);
+    expect(searchResponse.body.resources[0].on).toBe("canvas-1#xywh=10,20,20,20");
+    expect(searchResponse.body.boxes[0].text).toBe("hello");
+  });
 });

@@ -5,6 +5,11 @@ Simple MVP web app to compare OCR outputs for one IIIF page:
 - Tesseract
 
 Outputs side-by-side text, overlap stats, and a basic word diff.
+Also includes viewer options below results:
+- OpenSeadragon (in-app pan/zoom)
+- Universal Viewer (embedded)
+Includes basic OCR text search/highlighting across Azure and Tesseract outputs.
+Search also calls a minimal IIIF Search-style API and overlays hit boxes in the in-app viewer.
 
 ## Stack
 
@@ -54,6 +59,8 @@ Outputs side-by-side text, overlap stats, and a basic word diff.
   - body: `{ "manifestUrl": "..." }`
 - `POST /api/ocr/compare`
   - body: `{ "pageId": "...", "pageLabel": "...", "imageUrl": "..." }`
+- `GET /api/iiif/search?runId=<runId>&q=<term>`
+  - returns IIIF Search-style annotations + hit boxes for the latest Azure OCR run
 
 ## Tests
 

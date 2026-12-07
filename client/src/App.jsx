@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import OpenSeadragon from "openseadragon";
 
 const initialError = "";
 
@@ -27,11 +28,145 @@ function exportJson(data) {
   URL.revokeObjectURL(url);
 }
 
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function countMatches(text, query) {
+  if (!text || !query) {
+    return 0;
+  }
+
+  const regex = new RegExp(escapeRegExp(query), "gi");
+  return [...text.matchAll(regex)].length;
+}
+
+function renderHighlightedText(text, query) {
+  if (!query || !text) {
+    return text || "(empty)";
+  }
+
+  const regex = new RegExp(`(${escapeRegExp(query)})`, "gi");
+  const parts = text.split(regex);
+  const lowerQuery = query.toLowerCase();
+
+  return parts.map((part, index) =>
+    part.toLowerCase() === lowerQuery ? (
+      <mark key={`${part}-${index}`}>{part}</mark>
+    ) : (
+      <span key={`${part}-${index}`}>{part}</span>
+    )
+  );
+}
+
+function getValidBox(box) {
+  const x = Number(box?.x);
+  const y = Number(box?.y);
+  const w = Number(box?.w);
+  const h = Number(box?.h);
+
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w) || !Number.isFinite(h)) {
+    return null;
+  }
+
+  return {
+    x,
+    y,
+    w: Math.max(1, w),
+    h: Math.max(1, h)
+  };
+}
+
+function getUniversalViewerUrl(manifestUrl, canvasIndex) {
+  if (!manifestUrl) {
+    return "";
+  }
+
+  const suffix = canvasIndex > 0 ? `&cv=${canvasIndex}` : "";
+  return `https://www.universalviewer.dev/uv.html#?manifest=${encodeURIComponent(manifestUrl)}${suffix}`;
+}
+
+function IiifImageViewer({ imageUrl, searchBoxes }) {
+  const containerRef = useRef(null);
+  const viewerRef = useRef(null);
+  const overlayRef = useRef([]);
+
+  function applySearchOverlays() {
+    const viewer = viewerRef.current;
+    if (!viewer) {
+      return;
+    }
+
+    overlayRef.current.forEach((element) => {
+      viewer.removeOverlay(element);
+      element.remove();
+    });
+    overlayRef.current = [];
+
+    searchBoxes.forEach((box) => {
+      const validBox = getValidBox(box);
+      if (!validBox) {
+        return;
+      }
+
+      const overlay = document.createElement("div");
+      overlay.className = "searchHitOverlay";
+      const location = viewer.viewport.imageToViewportRectangle(validBox.x, validBox.y, validBox.w, validBox.h);
+      viewer.addOverlay({
+        element: overlay,
+        location
+      });
+      overlayRef.current.push(overlay);
+    });
+  }
+
+  useEffect(() => {
+    if (!containerRef.current || !imageUrl) {
+      return;
+    }
+
+    if (viewerRef.current) {
+      viewerRef.current.destroy();
+    }
+
+    viewerRef.current = OpenSeadragon({
+      element: containerRef.current,
+      prefixUrl: "https://openseadragon.github.io/openseadragon/images/",
+      showNavigator: true,
+      tileSources: {
+        type: "image",
+        url: imageUrl
+      }
+    });
+    viewerRef.current.addHandler("open", applySearchOverlays);
+
+    return () => {
+      if (viewerRef.current) {
+        overlayRef.current.forEach((element) => element.remove());
+        overlayRef.current = [];
+        viewerRef.current.destroy();
+        viewerRef.current = null;
+      }
+    };
+  }, [imageUrl]);
+
+  useEffect(() => {
+    applySearchOverlays();
+  }, [searchBoxes]);
+
+  return <div ref={containerRef} className="viewerFrame" />;
+}
+
 export default function App() {
   const [manifestUrl, setManifestUrl] = useState("");
   const [manifest, setManifest] = useState(null);
   const [selectedPageId, setSelectedPageId] = useState("");
+  const [viewerMode, setViewerMode] = useState("openseadragon");
+  const [searchQuery, setSearchQuery] = useState("");
   const [report, setReport] = useState(null);
+  const [iiifBoxes, setIiifBoxes] = useState([]);
+  const [iiifSearchLoading, setIiifSearchLoading] = useState(false);
+  const [iiifSearchError, setIiifSearchError] = useState("");
   const [loadingManifest, setLoadingManifest] = useState(false);
   const [runningCompare, setRunningCompare] = useState(false);
   const [error, setError] = useState(initialError);
@@ -40,10 +175,74 @@ export default function App() {
     () => manifest?.pages?.find((page) => page.id === selectedPageId) ?? null,
     [manifest, selectedPageId]
   );
+  const selectedPageIndex = useMemo(() => {
+    if (!manifest || !selectedPageId) {
+      return 1;
+    }
+
+    const index = manifest.pages.findIndex((page) => page.id === selectedPageId);
+    return index >= 0 ? index + 1 : 1;
+  }, [manifest, selectedPageId]);
+  const azureMatchCount = useMemo(
+    () => countMatches(report?.azureText ?? "", searchQuery.trim()),
+    [report?.azureText, searchQuery]
+  );
+  const tesseractMatchCount = useMemo(
+    () => countMatches(report?.tesseractText ?? "", searchQuery.trim()),
+    [report?.tesseractText, searchQuery]
+  );
+
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (!report?.runId || !query) {
+      setIiifBoxes([]);
+      setIiifSearchError("");
+      setIiifSearchLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIiifSearchLoading(true);
+    setIiifSearchError("");
+
+    fetch(`/api/iiif/search?runId=${encodeURIComponent(report.runId)}&q=${encodeURIComponent(query)}`)
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(body.error || "IIIF search failed.");
+        }
+
+        return body;
+      })
+      .then((body) => {
+        if (cancelled) {
+          return;
+        }
+        setIiifBoxes(Array.isArray(body.boxes) ? body.boxes : []);
+      })
+      .catch((requestError) => {
+        if (cancelled) {
+          return;
+        }
+        setIiifBoxes([]);
+        setIiifSearchError(requestError.message);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIiifSearchLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [report?.runId, searchQuery]);
 
   async function loadManifest() {
     setError(initialError);
     setReport(null);
+    setIiifBoxes([]);
+    setIiifSearchError("");
     setLoadingManifest(true);
     try {
       const data = await postJson("/api/manifest/load", { manifestUrl });
@@ -66,6 +265,8 @@ export default function App() {
 
     setError(initialError);
     setRunningCompare(true);
+    setIiifBoxes([]);
+    setIiifSearchError("");
     try {
       const data = await postJson("/api/ocr/compare", {
         pageId: selectedPage.id,
@@ -136,27 +337,94 @@ export default function App() {
             <div>Tesseract words: {report.stats.tesseractWordCount}</div>
             <div>Overlap: {report.stats.overlapPercent}%</div>
           </div>
+          <div className="searchRow">
+            <input
+              type="text"
+              placeholder="Search words in OCR text..."
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+            />
+            <button onClick={() => setSearchQuery("")} disabled={!searchQuery}>
+              Clear
+            </button>
+          </div>
+          {!!searchQuery.trim() && (
+            <p className="matchStats">
+              Matches — Azure: <strong>{azureMatchCount}</strong> | Tesseract: <strong>{tesseractMatchCount}</strong>
+            </p>
+          )}
+          {!!searchQuery.trim() && (
+            <p className="matchStats">
+              IIIF hit boxes: <strong>{iiifBoxes.length}</strong>
+              {iiifSearchLoading ? " (searching...)" : ""}
+            </p>
+          )}
+          {iiifSearchError && <p className="error">{iiifSearchError}</p>}
           <div className="columns">
             <article>
               <h3>Azure Text</h3>
-              <pre>{report.azureText || "(empty)"}</pre>
+              <pre>{renderHighlightedText(report.azureText, searchQuery.trim())}</pre>
             </article>
             <article>
               <h3>Tesseract Text</h3>
-              <pre>{report.tesseractText || "(empty)"}</pre>
+              <pre>{renderHighlightedText(report.tesseractText, searchQuery.trim())}</pre>
             </article>
           </div>
           <div className="columns">
             <article>
               <h3>Only in Azure</h3>
-              <pre>{report.diff.onlyInAzure.join(" ") || "(none)"}</pre>
+              {report.diff.onlyInAzure.length ? (
+                <div className="chipList">
+                  {report.diff.onlyInAzure.map((word) => (
+                    <button key={word} className="chip" onClick={() => setSearchQuery(word)}>
+                      {word}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <pre>(none)</pre>
+              )}
             </article>
             <article>
               <h3>Only in Tesseract</h3>
-              <pre>{report.diff.onlyInTesseract.join(" ") || "(none)"}</pre>
+              {report.diff.onlyInTesseract.length ? (
+                <div className="chipList">
+                  {report.diff.onlyInTesseract.map((word) => (
+                    <button key={word} className="chip" onClick={() => setSearchQuery(word)}>
+                      {word}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <pre>(none)</pre>
+              )}
             </article>
           </div>
           <button onClick={() => exportJson(report)}>Download JSON Report</button>
+
+        </section>
+      )}
+
+      {selectedPage?.imageUrl && (
+        <section className="card viewerSection">
+          <h2>4) IIIF Viewer</h2>
+          <div className="row viewerControls">
+            <label htmlFor="viewerMode">Viewer mode:</label>
+            <select id="viewerMode" value={viewerMode} onChange={(event) => setViewerMode(event.target.value)}>
+              <option value="openseadragon">OpenSeadragon (in-app)</option>
+              <option value="uv">Universal Viewer (embedded)</option>
+            </select>
+          </div>
+          <p>Showing page {selectedPageIndex}.</p>
+          {viewerMode === "openseadragon" ? (
+            <IiifImageViewer imageUrl={selectedPage.imageUrl} searchBoxes={iiifBoxes} />
+          ) : (
+            <iframe
+              title="Universal Viewer"
+              src={getUniversalViewerUrl(manifest?.manifestUrl || manifestUrl.trim(), selectedPageIndex)}
+              className="viewerFrame"
+            />
+          )}
         </section>
       )}
     </main>

@@ -26,7 +26,18 @@ export async function azureOcr(imageUrl) {
     const model = process.env.AZURE_DOCUMENT_INTELLIGENCE_MODEL ?? "prebuilt-read";
     const poller = await client.beginAnalyzeDocumentFromUrl(model, imageUrl);
     const result = await poller.pollUntilDone();
-    return result?.content?.trim() ?? "";
+    const words = (result?.pages ?? [])
+      .flatMap((page) => page?.words ?? [])
+      .map((word) => ({
+        text: word?.content ?? "",
+        polygon: word?.polygon ?? word?.boundingPolygon ?? []
+      }))
+      .filter((word) => word.text);
+
+    return {
+      text: result?.content?.trim() ?? "",
+      words
+    };
   } catch (error) {
     const statusCode = error?.statusCode ?? error?.code;
     if (statusCode === 429 || String(error?.message ?? "").includes("429")) {

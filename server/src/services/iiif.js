@@ -66,6 +66,21 @@ export async function loadManifestFromUrl(manifestUrl) {
     throw new AppError("Manifest URL is required.", 400);
   }
 
+  const { manifest, resolvedManifestUrl } = await fetchManifestJson(manifestUrl);
+
+  const pages = Array.isArray(manifest.items) ? parseV3(manifest) : parseV2(manifest);
+  if (!pages.length) {
+    throw new AppError("No pages with image URLs were found in this manifest.", 400);
+  }
+
+  return {
+    manifestLabel: getLabel(manifest.label, "Untitled manifest"),
+    manifestUrl: resolvedManifestUrl,
+    pages
+  };
+}
+
+export async function fetchManifestJson(manifestUrl) {
   let url;
   try {
     url = new URL(manifestUrl);
@@ -78,20 +93,12 @@ export async function loadManifestFromUrl(manifestUrl) {
     throw new AppError(`Failed to load manifest (${response.status}).`, 400);
   }
 
-  let manifest;
   try {
-    manifest = await response.json();
+    return {
+      manifest: await response.json(),
+      resolvedManifestUrl: response.url
+    };
   } catch {
     throw new AppError("Manifest response is not valid JSON.", 400);
   }
-
-  const pages = Array.isArray(manifest.items) ? parseV3(manifest) : parseV2(manifest);
-  if (!pages.length) {
-    throw new AppError("No pages with image URLs were found in this manifest.", 400);
-  }
-
-  return {
-    manifestLabel: getLabel(manifest.label, "Untitled manifest"),
-    pages
-  };
 }
