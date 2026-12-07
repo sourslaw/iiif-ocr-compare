@@ -77,13 +77,23 @@ function getValidBox(box) {
   };
 }
 
-function getUniversalViewerUrl(manifestUrl, canvasIndex) {
+function getUniversalViewerUrl(manifestUrl, canvasIndex, query) {
   if (!manifestUrl) {
     return "";
   }
 
-  const suffix = canvasIndex > 0 ? `&cv=${canvasIndex}` : "";
-  return `https://www.universalviewer.dev/uv.html#?manifest=${encodeURIComponent(manifestUrl)}${suffix}`;
+  const apiBase = (import.meta.env.VITE_API_PROXY_TARGET || window.location.origin).replace(/\/$/, "");
+  const suffix = canvasIndex > 1 ? `&cv=${canvasIndex}` : "";
+  const search = query ? `&q=${encodeURIComponent(query)}` : "";
+  return `${apiBase}/uv/uv.html#?manifest=${encodeURIComponent(manifestUrl)}${suffix}${search}`;
+}
+
+function getProxiedImageUrl(imageUrl) {
+  if (!imageUrl) {
+    return "";
+  }
+
+  return `/api/image/proxy?url=${encodeURIComponent(imageUrl)}`;
 }
 
 function IiifImageViewer({ imageUrl, searchBoxes }) {
@@ -132,6 +142,7 @@ function IiifImageViewer({ imageUrl, searchBoxes }) {
     viewerRef.current = OpenSeadragon({
       element: containerRef.current,
       prefixUrl: "https://openseadragon.github.io/openseadragon/images/",
+      crossOriginPolicy: "Anonymous",
       showNavigator: true,
       tileSources: {
         type: "image",
@@ -161,7 +172,7 @@ export default function App() {
   const [manifestUrl, setManifestUrl] = useState("");
   const [manifest, setManifest] = useState(null);
   const [selectedPageId, setSelectedPageId] = useState("");
-  const [viewerMode, setViewerMode] = useState("openseadragon");
+  const [viewerMode, setViewerMode] = useState("uv");
   const [searchQuery, setSearchQuery] = useState("");
   const [report, setReport] = useState(null);
   const [iiifBoxes, setIiifBoxes] = useState([]);
@@ -205,7 +216,7 @@ export default function App() {
     setIiifSearchLoading(true);
     setIiifSearchError("");
 
-    fetch(`/api/iiif/search?runId=${encodeURIComponent(report.runId)}&q=${encodeURIComponent(query)}`)
+    fetch(`/api/iiif/search/${encodeURIComponent(report.runId)}?q=${encodeURIComponent(query)}`)
       .then(async (response) => {
         const body = await response.json().catch(() => ({}));
         if (!response.ok) {
@@ -271,7 +282,9 @@ export default function App() {
       const data = await postJson("/api/ocr/compare", {
         pageId: selectedPage.id,
         pageLabel: selectedPage.label,
-        imageUrl: selectedPage.imageUrl
+        imageUrl: selectedPage.imageUrl,
+        pageWidth: selectedPage.width,
+        pageHeight: selectedPage.height
       });
       setReport(data);
     } catch (requestError) {
@@ -417,13 +430,17 @@ export default function App() {
           </div>
           <p>Showing page {selectedPageIndex}.</p>
           {viewerMode === "openseadragon" ? (
-            <IiifImageViewer imageUrl={selectedPage.imageUrl} searchBoxes={iiifBoxes} />
+            <IiifImageViewer imageUrl={getProxiedImageUrl(selectedPage.imageUrl)} searchBoxes={iiifBoxes} />
           ) : (
-            <iframe
-              title="Universal Viewer"
-              src={getUniversalViewerUrl(manifest?.manifestUrl || manifestUrl.trim(), selectedPageIndex)}
-              className="viewerFrame"
-            />
+            report?.iiifSearch?.manifestUrl ? (
+              <iframe
+                title="Universal Viewer"
+                src={getUniversalViewerUrl(report.iiifSearch.manifestUrl, 1, searchQuery.trim())}
+                className="viewerFrame"
+              />
+            ) : (
+              <p>Run Compare first to enable Universal Viewer with IIIF search hits.</p>
+            )
           )}
         </section>
       )}

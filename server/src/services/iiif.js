@@ -36,7 +36,9 @@ function parseV3(manifest) {
       return {
         id: canvas.id ?? canvas["@id"] ?? `page-${index + 1}`,
         label: getLabel(canvas.label, `Page ${index + 1}`),
-        imageUrl
+        imageUrl,
+        width: Number(canvas.width) || null,
+        height: Number(canvas.height) || null
       };
     })
     .filter(Boolean);
@@ -55,7 +57,9 @@ function parseV2(manifest) {
       return {
         id: canvas["@id"] ?? canvas.id ?? `page-${index + 1}`,
         label: getLabel(canvas.label, `Page ${index + 1}`),
-        imageUrl
+        imageUrl,
+        width: Number(canvas.width) || null,
+        height: Number(canvas.height) || null
       };
     })
     .filter(Boolean);

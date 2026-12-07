@@ -10,6 +10,8 @@ Also includes viewer options below results:
 - Universal Viewer (embedded)
 Includes basic OCR text search/highlighting across Azure and Tesseract outputs.
 Search also calls a minimal IIIF Search-style API and overlays hit boxes in the in-app viewer.
+Universal Viewer is served locally from the backend (`/uv/uv.html`) so it can consume local IIIF manifest/search endpoints.
+IIIF page images are proxied through the backend (`/api/image/proxy`) to avoid browser tainted-image/WebGL issues.
 
 ## Stack
 
@@ -59,8 +61,12 @@ Search also calls a minimal IIIF Search-style API and overlays hit boxes in the 
   - body: `{ "manifestUrl": "..." }`
 - `POST /api/ocr/compare`
   - body: `{ "pageId": "...", "pageLabel": "...", "imageUrl": "..." }`
-- `GET /api/iiif/search?runId=<runId>&q=<term>`
+- `GET /api/iiif/search/<runId>?q=<term>`
   - returns IIIF Search-style annotations + hit boxes for the latest Azure OCR run
+- `GET /api/iiif/manifest?runId=<runId>`
+  - returns a generated IIIF manifest wired to the run-specific search service
+- `GET /api/image/proxy?url=<imageUrl>`
+  - fetches remote image bytes via backend for same-origin viewer rendering
 
 ## Tests
 
