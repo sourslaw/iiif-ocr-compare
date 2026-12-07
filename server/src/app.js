@@ -14,6 +14,8 @@ const uvDistPathCandidates = [
   path.resolve(__dirname, "../../node_modules/universalviewer/dist")
 ];
 const uvDistPath = uvDistPathCandidates.find((candidate) => existsSync(candidate));
+const clientDistPath = path.resolve(__dirname, "../../client/dist");
+const hasClientDist = existsSync(clientDistPath);
 
 export function createApp(deps = {}) {
   const app = express();
@@ -26,9 +28,22 @@ export function createApp(deps = {}) {
     app.use("/uv", express.static(uvDistPath));
   }
 
+  if (hasClientDist) {
+    app.use(express.static(clientDistPath));
+  }
+
   registerManifestRoutes(app);
   registerOcrRoutes(app, runStore, deps);
   registerIiifRoutes(app, runStore);
+
+  if (hasClientDist) {
+    app.get("*", (req, res, next) => {
+      if (req.path.startsWith("/api") || req.path.startsWith("/uv")) {
+        return next();
+      }
+      return res.sendFile(path.join(clientDistPath, "index.html"));
+    });
+  }
 
   app.use((error, _req, res, _next) => {
     const status = Number(error?.status) || 500;

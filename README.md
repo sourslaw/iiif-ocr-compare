@@ -55,6 +55,30 @@ IIIF page images are proxied through the backend (`/api/image/proxy`) to avoid b
    - Frontend: `http://localhost:<VITE_DEV_PORT>`
    - API: `http://localhost:<PORT>`
 
+## Docker (single-container deploy)
+
+Prerequisite: Docker Desktop running.
+
+1. Build image:
+
+   ```bash
+   docker build -t iiif-ocr-compare .
+   ```
+
+2. Run container:
+
+   ```bash
+   docker run --rm -p 3001:3001 \
+     -e AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT="https://YOUR-RESOURCE.cognitiveservices.azure.com/" \
+     -e AZURE_DOCUMENT_INTELLIGENCE_KEY="YOUR_AZURE_KEY" \
+     -e AZURE_DOCUMENT_INTELLIGENCE_MODEL="prebuilt-read" \
+     -e TESSERACT_LANG="eng" \
+     iiif-ocr-compare
+   ```
+
+3. Open app:
+   - `http://localhost:3001`
+
 ## API (tiny surface)
 
 - `POST /api/manifest/load`
@@ -92,6 +116,7 @@ Includes:
 │       ├── services/       # OCR + IIIF services
 │       └── utils/          # Shared helpers
 ├── .env.example
+├── Dockerfile
 ├── package.json            # workspace + single dev command
 └── README.md
 ```
