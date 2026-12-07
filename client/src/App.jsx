@@ -1,22 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import OpenSeadragon from "openseadragon";
+import { useEffect, useMemo, useState } from "react";
+import { getJson, postJson } from "./lib/api";
+import { countMatches } from "./lib/textSearch";
+import { getProxiedImageUrl, getUniversalViewerUrl } from "./lib/viewer";
+import IiifImageViewer from "./components/IiifImageViewer";
+import ThumbnailIndex from "./components/ThumbnailIndex";
+import HighlightedText from "./components/HighlightedText";
 
 const initialError = "";
-
-async function postJson(url, payload) {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  });
-
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(body.error || "Request failed.");
-  }
-
-  return body;
-}
 
 function exportJson(data) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
@@ -26,146 +16,6 @@ function exportJson(data) {
   link.download = `iiif-ocr-compare-${data.runId}.json`;
   link.click();
   URL.revokeObjectURL(url);
-}
-
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function countMatches(text, query) {
-  if (!text || !query) {
-    return 0;
-  }
-
-  const regex = new RegExp(escapeRegExp(query), "gi");
-  return [...text.matchAll(regex)].length;
-}
-
-function renderHighlightedText(text, query) {
-  if (!query || !text) {
-    return text || "(empty)";
-  }
-
-  const regex = new RegExp(`(${escapeRegExp(query)})`, "gi");
-  const parts = text.split(regex);
-  const lowerQuery = query.toLowerCase();
-
-  return parts.map((part, index) =>
-    part.toLowerCase() === lowerQuery ? (
-      <mark key={`${part}-${index}`}>{part}</mark>
-    ) : (
-      <span key={`${part}-${index}`}>{part}</span>
-    )
-  );
-}
-
-function getValidBox(box) {
-  const x = Number(box?.x);
-  const y = Number(box?.y);
-  const w = Number(box?.w);
-  const h = Number(box?.h);
-
-  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w) || !Number.isFinite(h)) {
-    return null;
-  }
-
-  return {
-    x,
-    y,
-    w: Math.max(1, w),
-    h: Math.max(1, h)
-  };
-}
-
-function getUniversalViewerUrl(manifestUrl, canvasIndex, query) {
-  if (!manifestUrl) {
-    return "";
-  }
-
-  const apiBase = (import.meta.env.VITE_API_PROXY_TARGET || window.location.origin).replace(/\/$/, "");
-  const suffix = canvasIndex > 1 ? `&cv=${canvasIndex}` : "";
-  const search = query ? `&q=${encodeURIComponent(query)}` : "";
-  return `${apiBase}/uv/uv.html#?manifest=${encodeURIComponent(manifestUrl)}${suffix}${search}`;
-}
-
-function getProxiedImageUrl(imageUrl) {
-  if (!imageUrl) {
-    return "";
-  }
-
-  return `/api/image/proxy?url=${encodeURIComponent(imageUrl)}`;
-}
-
-function IiifImageViewer({ imageUrl, searchBoxes }) {
-  const containerRef = useRef(null);
-  const viewerRef = useRef(null);
-  const overlayRef = useRef([]);
-
-  function applySearchOverlays() {
-    const viewer = viewerRef.current;
-    if (!viewer) {
-      return;
-    }
-
-    overlayRef.current.forEach((element) => {
-      viewer.removeOverlay(element);
-      element.remove();
-    });
-    overlayRef.current = [];
-
-    searchBoxes.forEach((box) => {
-      const validBox = getValidBox(box);
-      if (!validBox) {
-        return;
-      }
-
-      const overlay = document.createElement("div");
-      overlay.className = "searchHitOverlay";
-      const location = viewer.viewport.imageToViewportRectangle(validBox.x, validBox.y, validBox.w, validBox.h);
-      viewer.addOverlay({
-        element: overlay,
-        location
-      });
-      overlayRef.current.push(overlay);
-    });
-  }
-
-  useEffect(() => {
-    if (!containerRef.current || !imageUrl) {
-      return;
-    }
-
-    if (viewerRef.current) {
-      viewerRef.current.destroy();
-    }
-
-    viewerRef.current = OpenSeadragon({
-      element: containerRef.current,
-      prefixUrl: "https://openseadragon.github.io/openseadragon/images/",
-      crossOriginPolicy: "Anonymous",
-      showNavigator: true,
-      tileSources: {
-        type: "image",
-        url: imageUrl
-      }
-    });
-    viewerRef.current.addHandler("open", applySearchOverlays);
-
-    return () => {
-      if (viewerRef.current) {
-        overlayRef.current.forEach((element) => element.remove());
-        overlayRef.current = [];
-        viewerRef.current.destroy();
-        viewerRef.current = null;
-      }
-    };
-  }, [imageUrl]);
-
-  useEffect(() => {
-    applySearchOverlays();
-  }, [searchBoxes]);
-
-  return <div ref={containerRef} className="viewerFrame" />;
 }
 
 export default function App() {
@@ -216,27 +66,17 @@ export default function App() {
     setIiifSearchLoading(true);
     setIiifSearchError("");
 
-    fetch(`/api/iiif/search/${encodeURIComponent(report.runId)}?q=${encodeURIComponent(query)}`)
-      .then(async (response) => {
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          throw new Error(body.error || "IIIF search failed.");
-        }
-
-        return body;
-      })
+    getJson(`/api/iiif/search/${encodeURIComponent(report.runId)}?q=${encodeURIComponent(query)}`)
       .then((body) => {
-        if (cancelled) {
-          return;
+        if (!cancelled) {
+          setIiifBoxes(Array.isArray(body.boxes) ? body.boxes : []);
         }
-        setIiifBoxes(Array.isArray(body.boxes) ? body.boxes : []);
       })
       .catch((requestError) => {
-        if (cancelled) {
-          return;
+        if (!cancelled) {
+          setIiifBoxes([]);
+          setIiifSearchError(requestError.message);
         }
-        setIiifBoxes([]);
-        setIiifSearchError(requestError.message);
       })
       .finally(() => {
         if (!cancelled) {
@@ -334,27 +174,7 @@ export default function App() {
               {runningCompare ? "Running..." : "Run Compare"}
             </button>
           </div>
-          <div className="thumbnailIndex" aria-label="Page thumbnails">
-            {manifest.pages.map((page, index) => {
-              const isSelected = page.id === selectedPageId;
-              return (
-                <button
-                  key={page.id}
-                  type="button"
-                  className={`thumbnailItem ${isSelected ? "selected" : ""}`}
-                  onClick={() => setSelectedPageId(page.id)}
-                >
-                  <img
-                    src={getProxiedImageUrl(page.imageUrl)}
-                    alt={`Thumbnail for ${page.label}`}
-                    loading="lazy"
-                    decoding="async"
-                  />
-                  <span>{page.label || `Page ${index + 1}`}</span>
-                </button>
-              );
-            })}
-          </div>
+          <ThumbnailIndex pages={manifest.pages} selectedPageId={selectedPageId} onSelect={setSelectedPageId} />
         </section>
       )}
 
@@ -397,11 +217,15 @@ export default function App() {
           <div className="columns">
             <article>
               <h3>Azure Text</h3>
-              <pre>{renderHighlightedText(report.azureText, searchQuery.trim())}</pre>
+              <pre>
+                <HighlightedText text={report.azureText} query={searchQuery.trim()} />
+              </pre>
             </article>
             <article>
               <h3>Tesseract Text</h3>
-              <pre>{renderHighlightedText(report.tesseractText, searchQuery.trim())}</pre>
+              <pre>
+                <HighlightedText text={report.tesseractText} query={searchQuery.trim()} />
+              </pre>
             </article>
           </div>
           <div className="columns">
@@ -435,7 +259,6 @@ export default function App() {
             </article>
           </div>
           <button onClick={() => exportJson(report)}>Download JSON Report</button>
-
         </section>
       )}
 
@@ -452,16 +275,14 @@ export default function App() {
           <p>Showing page {selectedPageIndex}.</p>
           {viewerMode === "openseadragon" ? (
             <IiifImageViewer imageUrl={getProxiedImageUrl(selectedPage.imageUrl)} searchBoxes={iiifBoxes} />
+          ) : report?.iiifSearch?.manifestUrl ? (
+            <iframe
+              title="Universal Viewer"
+              src={getUniversalViewerUrl(report.iiifSearch.manifestUrl, 1, searchQuery.trim())}
+              className="viewerFrame"
+            />
           ) : (
-            report?.iiifSearch?.manifestUrl ? (
-              <iframe
-                title="Universal Viewer"
-                src={getUniversalViewerUrl(report.iiifSearch.manifestUrl, 1, searchQuery.trim())}
-                className="viewerFrame"
-              />
-            ) : (
-              <p>Run Compare first to enable Universal Viewer with IIIF search hits.</p>
-            )
+            <p>Run Compare first to enable Universal Viewer with IIIF search hits.</p>
           )}
         </section>
       )}

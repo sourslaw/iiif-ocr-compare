@@ -83,7 +83,14 @@ Includes:
 ```text
 .
 ├── client/                 # React app
+│   └── src/
+│       ├── components/     # UI components
+│       └── lib/            # API and UI helpers
 ├── server/                 # Express API
+│   └── src/
+│       ├── routes/         # Route modules
+│       ├── services/       # OCR + IIIF services
+│       └── utils/          # Shared helpers
 ├── .env.example
 ├── package.json            # workspace + single dev command
 └── README.md
