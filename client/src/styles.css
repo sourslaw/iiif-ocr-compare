@@ -42,6 +42,7 @@ input {
 
 textarea {
   width: 100%;
+  box-sizing: border-box;
   margin-top: 0.5rem;
   resize: vertical;
   font-family: inherit;
@@ -178,6 +179,19 @@ mark {
   align-items: center;
   gap: 0.5rem;
   margin-top: 0.75rem;
+  padding-top: .75rem;
+  padding-bottom: 1rem;
+}
+
+#enable-ai-refine {
+  flex: 0 0 auto;
+}
+#refinePrompt {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 1rem;
 }
 
 .searchHitOverlay {

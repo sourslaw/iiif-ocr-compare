@@ -181,11 +181,17 @@ export default function App() {
             </button>
           </div>
           <label className="optionRow">
-            <input type="checkbox" checked={enableAiRefine} onChange={(event) => setEnableAiRefine(event.target.checked)} />
+            <input
+              id="enable-ai-refine"
+              type="checkbox"
+              checked={enableAiRefine}
+              onChange={(event) => setEnableAiRefine(event.target.checked)}
+            />
             Enable Azure OpenAI refine (optional)
           </label>
           {enableAiRefine && (
             <textarea
+              id="refinePrompt"
               value={aiPrompt}
               onChange={(event) => setAiPrompt(event.target.value)}
               placeholder='Optional prompt (example: "Use historical spelling conventions.")'
