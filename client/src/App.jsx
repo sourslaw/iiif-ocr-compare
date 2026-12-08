@@ -31,6 +31,8 @@ export default function App() {
   const [loadingManifest, setLoadingManifest] = useState(false);
   const [runningCompare, setRunningCompare] = useState(false);
   const [error, setError] = useState(initialError);
+  const [enableAiRefine, setEnableAiRefine] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState("");
 
   const selectedPage = useMemo(
     () => manifest?.pages?.find((page) => page.id === selectedPageId) ?? null,
@@ -124,7 +126,11 @@ export default function App() {
         pageLabel: selectedPage.label,
         imageUrl: selectedPage.imageUrl,
         pageWidth: selectedPage.width,
-        pageHeight: selectedPage.height
+        pageHeight: selectedPage.height,
+        aiRefine: {
+          enabled: enableAiRefine,
+          prompt: aiPrompt
+        }
       });
       setReport(data);
     } catch (requestError) {
@@ -174,6 +180,18 @@ export default function App() {
               {runningCompare ? "Running..." : "Run Compare"}
             </button>
           </div>
+          <label className="optionRow">
+            <input type="checkbox" checked={enableAiRefine} onChange={(event) => setEnableAiRefine(event.target.checked)} />
+            Enable Azure OpenAI refine (optional)
+          </label>
+          {enableAiRefine && (
+            <textarea
+              value={aiPrompt}
+              onChange={(event) => setAiPrompt(event.target.value)}
+              placeholder='Optional prompt (example: "Use historical spelling conventions.")'
+              rows={3}
+            />
+          )}
           <ThumbnailIndex pages={manifest.pages} selectedPageId={selectedPageId} onSelect={setSelectedPageId} />
         </section>
       )}
@@ -228,6 +246,18 @@ export default function App() {
               </pre>
             </article>
           </div>
+          {report.llmRefine?.enabled && (
+            <article>
+              <h3>LLM Refined Text (Azure OpenAI)</h3>
+              <pre>
+                <HighlightedText text={report.llmRefine.refinedText || ""} query={searchQuery.trim()} />
+              </pre>
+              <p className="matchStats">
+                Uncertain tokens: <strong>{report.llmRefine.uncertainTokens?.length ?? 0}</strong> | Logged edits:{" "}
+                <strong>{report.llmRefine.edits?.length ?? 0}</strong>
+              </p>
+            </article>
+          )}
           <div className="columns">
             <article>
               <h3>Only in Azure</h3>

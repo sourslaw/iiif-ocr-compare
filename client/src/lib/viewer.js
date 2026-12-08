@@ -3,7 +3,13 @@ export function getUniversalViewerUrl(manifestUrl, canvasIndex, query) {
     return "";
   }
 
-  const apiBase = (import.meta.env.VITE_API_PROXY_TARGET || window.location.origin).replace(/\/$/, "");
+  let apiBase = window.location.origin;
+  try {
+    apiBase = new URL(manifestUrl).origin;
+  } catch {
+    apiBase = (import.meta.env.VITE_API_PROXY_TARGET || window.location.origin).replace(/\/$/, "");
+  }
+
   const suffix = canvasIndex > 1 ? `&cv=${canvasIndex}` : "";
   const search = query ? `&q=${encodeURIComponent(query)}` : "";
   return `${apiBase}/uv/uv.html#?manifest=${encodeURIComponent(manifestUrl)}${suffix}${search}`;

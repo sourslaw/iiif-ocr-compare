@@ -3,6 +3,7 @@
 Simple MVP web app to compare OCR outputs for one IIIF page:
 - Azure Document Intelligence
 - Tesseract
+- Optional Azure OpenAI post-refine pass
 
 Outputs side-by-side text, overlap stats, and a basic word diff.
 Also includes viewer options below results:
@@ -40,6 +41,11 @@ IIIF page images are proxied through the backend (`/api/image/proxy`) to avoid b
    ```
 
 3. Fill in Azure values in `.env`.
+   - Optional (only if you enable AI refine in UI):
+     - `AZURE_OPENAI_ENDPOINT`
+     - `AZURE_OPENAI_KEY`
+     - `AZURE_OPENAI_DEPLOYMENT`
+     - `AZURE_OPENAI_API_VERSION`
    - If ports conflict, also change:
      - `PORT` (API, default `3001`)
      - `VITE_DEV_PORT` (frontend, default `5173`)
@@ -101,7 +107,7 @@ Notes:
 - `POST /api/manifest/load`
   - body: `{ "manifestUrl": "..." }`
 - `POST /api/ocr/compare`
-  - body: `{ "pageId": "...", "pageLabel": "...", "imageUrl": "..." }`
+  - body: `{ "pageId": "...", "pageLabel": "...", "imageUrl": "...", "aiRefine": { "enabled": true, "prompt": "optional prompt" } }`
 - `GET /api/iiif/search/<runId>?q=<term>`
   - returns IIIF Search-style annotations + hit boxes for the latest Azure OCR run
 - `GET /api/iiif/manifest?runId=<runId>`
@@ -143,6 +149,7 @@ Includes:
 - Invalid manifest URL or unsupported manifest shape => clear 400 error
 - OCR failures => clear 502 error
 - Azure throttling (429) => explicit retry message
+- Azure OpenAI refine not configured (when enabled) => clear configuration error
 
 ## Next steps for scaling
 

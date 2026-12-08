@@ -89,4 +89,34 @@ describe("POST /api/ocr/compare", () => {
     expect(manifestResponse.body["@type"]).toBe("sc:Manifest");
     expect(manifestResponse.body.service["@id"]).toContain(`/api/iiif/search/${compareResponse.body.runId}`);
   });
+
+  it("returns optional LLM refined output when enabled", async () => {
+    const app = createApp({
+      azureOcr: async () => "helo wrld",
+      tesseractOcr: async () => "hello world",
+      refineOcrTextWithAzureOpenAi: async () => ({
+        refinedText: "hello world",
+        uncertainTokens: ["wrld"],
+        edits: [{ original: "wrld", corrected: "world", reason: "Common OCR misspelling" }],
+        promptUsed: "Pretend you are an expert historian."
+      })
+    });
+
+    const response = await request(app)
+      .post("/api/ocr/compare")
+      .send({
+        pageId: "p1",
+        pageLabel: "Page 1",
+        imageUrl: "https://example.com/image.jpg",
+        aiRefine: {
+          enabled: true,
+          prompt: "Pretend you are an expert historian."
+        }
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.llmRefine.enabled).toBe(true);
+    expect(response.body.llmRefine.refinedText).toBe("hello world");
+    expect(response.body.llmRefine.edits).toHaveLength(1);
+  });
 });

@@ -29,6 +29,7 @@ body {
 }
 
 input,
+textarea,
 select,
 button {
   font-size: 0.95rem;
@@ -37,6 +38,13 @@ button {
 
 input {
   flex: 1;
+}
+
+textarea {
+  width: 100%;
+  margin-top: 0.5rem;
+  resize: vertical;
+  font-family: inherit;
 }
 
 button {
@@ -163,6 +171,13 @@ mark {
   border: 1px solid #e8e8e8;
   border-radius: 6px;
   background: #fff;
+}
+
+.optionRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
 }
 
 .searchHitOverlay {

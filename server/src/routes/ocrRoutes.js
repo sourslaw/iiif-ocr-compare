@@ -1,6 +1,7 @@
 import { v4 as uuid } from "uuid";
 import { AppError } from "../errors.js";
 import { azureOcr, tesseractOcr } from "../services/ocr.js";
+import { refineOcrTextWithAzureOpenAi } from "../services/llm.js";
 import { compareTexts } from "../utils/textDiff.js";
 import { getApiBaseUrl } from "../utils/http.js";
 import { getWordBoxFromPolygon, normalizeAzureResult } from "../utils/ocrResults.js";
@@ -8,10 +9,11 @@ import { getWordBoxFromPolygon, normalizeAzureResult } from "../utils/ocrResults
 export function registerOcrRoutes(app, store, deps = {}) {
   const runAzureOcr = deps.azureOcr ?? azureOcr;
   const runTesseractOcr = deps.tesseractOcr ?? tesseractOcr;
+  const runLlmRefine = deps.refineOcrTextWithAzureOpenAi ?? refineOcrTextWithAzureOpenAi;
 
   app.post("/api/ocr/compare", async (req, res, next) => {
     try {
-      const { pageId, pageLabel, imageUrl, pageWidth, pageHeight } = req.body ?? {};
+      const { pageId, pageLabel, imageUrl, pageWidth, pageHeight, aiRefine } = req.body ?? {};
 
       if (!imageUrl) {
         throw new AppError("imageUrl is required.", 400);
@@ -21,6 +23,16 @@ export function registerOcrRoutes(app, store, deps = {}) {
       const azureResult = normalizeAzureResult(azureRaw);
       const azureText = azureResult.text;
       const { stats, diff } = compareTexts(azureText, tesseractText);
+      const refineEnabled = aiRefine?.enabled === true;
+      const customPrompt = typeof aiRefine?.prompt === "string" ? aiRefine.prompt.trim() : "";
+      const llmRefine = refineEnabled
+        ? await runLlmRefine({
+            azureText,
+            tesseractText,
+            pageLabel: pageLabel ?? "",
+            customPrompt
+          })
+        : null;
       const azureWordBoxes = azureResult.words
         .map((word) => {
           const box = getWordBoxFromPolygon(word.polygon);
@@ -52,6 +64,12 @@ export function registerOcrRoutes(app, store, deps = {}) {
         tesseractText,
         stats,
         diff,
+        llmRefine: llmRefine
+          ? {
+              enabled: true,
+              ...llmRefine
+            }
+          : { enabled: false },
         iiifSearch: {
           runId,
           hasWordBoxes: azureWordBoxes.length > 0,
