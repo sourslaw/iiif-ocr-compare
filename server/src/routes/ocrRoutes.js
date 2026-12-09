@@ -64,6 +64,10 @@ export function registerOcrRoutes(app, store, deps = {}) {
         tesseractText,
         stats,
         diff,
+        azureAnalysis: {
+          isHandwritten: azureResult.isHandwritten,
+          handwrittenConfidence: azureResult.handwrittenConfidence
+        },
         llmRefine: llmRefine
           ? {
               enabled: true,

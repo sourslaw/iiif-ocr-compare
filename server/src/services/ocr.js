@@ -33,10 +33,17 @@ export async function azureOcr(imageUrl) {
         polygon: word?.polygon ?? word?.boundingPolygon ?? []
       }))
       .filter((word) => word.text);
+    const styles = Array.isArray(result?.styles) ? result.styles : [];
+    const handwrittenStyles = styles.filter((style) => style?.isHandwritten === true);
+    const handwrittenConfidenceValues = handwrittenStyles
+      .map((style) => Number(style?.confidence))
+      .filter((value) => Number.isFinite(value));
 
     return {
       text: result?.content?.trim() ?? "",
-      words
+      words,
+      isHandwritten: handwrittenStyles.length > 0,
+      handwrittenConfidence: handwrittenConfidenceValues.length ? Math.max(...handwrittenConfidenceValues) : null
     };
   } catch (error) {
     const statusCode = error?.statusCode ?? error?.code;

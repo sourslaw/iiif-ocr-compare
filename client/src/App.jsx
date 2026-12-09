@@ -214,7 +214,17 @@ export default function App() {
             <div>Azure words: {report.stats.azureWordCount}</div>
             <div>Tesseract words: {report.stats.tesseractWordCount}</div>
             <div>Overlap: {report.stats.overlapPercent}%</div>
+            <div>Azure handwritten: {report.azureAnalysis?.isHandwritten ? "Yes" : "No"}</div>
           </div>
+          {typeof report.azureAnalysis?.handwrittenConfidence === "number" && (
+            <p className="matchStats">
+              Azure handwritten confidence:{" "}
+              <strong>
+                {report.azureAnalysis.handwrittenConfidence.toFixed(2)} (
+                {(report.azureAnalysis.handwrittenConfidence * 100).toFixed(0)}%)
+              </strong>
+            </p>
+          )}
           <div className="searchRow">
             <input
               type="text"

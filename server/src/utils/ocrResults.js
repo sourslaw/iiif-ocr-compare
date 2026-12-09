@@ -30,15 +30,18 @@ export function getWordBoxFromPolygon(polygon = []) {
 
 export function normalizeAzureResult(azureResult) {
   if (typeof azureResult === "string") {
-    return { text: azureResult, words: [] };
+    return { text: azureResult, words: [], isHandwritten: false, handwrittenConfidence: null };
   }
 
   if (azureResult && typeof azureResult === "object") {
+    const rawConfidence = Number(azureResult.handwrittenConfidence);
     return {
       text: String(azureResult.text ?? ""),
-      words: Array.isArray(azureResult.words) ? azureResult.words : []
+      words: Array.isArray(azureResult.words) ? azureResult.words : [],
+      isHandwritten: azureResult.isHandwritten === true,
+      handwrittenConfidence: Number.isFinite(rawConfidence) ? rawConfidence : null
     };
   }
 
-  return { text: "", words: [] };
+  return { text: "", words: [], isHandwritten: false, handwrittenConfidence: null };
 }

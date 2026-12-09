@@ -119,4 +119,30 @@ describe("POST /api/ocr/compare", () => {
     expect(response.body.llmRefine.refinedText).toBe("hello world");
     expect(response.body.llmRefine.edits).toHaveLength(1);
   });
+
+  it("returns Azure handwritten analysis flags", async () => {
+    const app = createApp({
+      azureOcr: async () => ({
+        text: "sample text",
+        words: [],
+        isHandwritten: true,
+        handwrittenConfidence: 0.87
+      }),
+      tesseractOcr: async () => "sample text"
+    });
+
+    const response = await request(app)
+      .post("/api/ocr/compare")
+      .send({
+        pageId: "p1",
+        pageLabel: "Page 1",
+        imageUrl: "https://example.com/image.jpg"
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.azureAnalysis).toEqual({
+      isHandwritten: true,
+      handwrittenConfidence: 0.87
+    });
+  });
 });

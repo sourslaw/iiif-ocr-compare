@@ -6,6 +6,7 @@ Simple MVP web app to compare OCR outputs for one IIIF page:
 - Optional Azure OpenAI post-refine pass
 
 Outputs side-by-side text, overlap stats, and a basic word diff.
+Also reports whether Azure detected handwritten content on the compared page.
 Also includes viewer options below results:
 - OpenSeadragon (in-app pan/zoom)
 - Universal Viewer (embedded)
