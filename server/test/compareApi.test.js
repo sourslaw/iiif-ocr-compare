@@ -98,7 +98,8 @@ describe("POST /api/ocr/compare", () => {
         refinedText: "hello world",
         uncertainTokens: ["wrld"],
         edits: [{ original: "wrld", corrected: "world", reason: "Common OCR misspelling" }],
-        promptUsed: "Pretend you are an expert historian."
+        promptUsed: "Pretend you are an expert historian.",
+        modelLabel: "ocr-refine-gpt"
       })
     });
 
@@ -118,6 +119,7 @@ describe("POST /api/ocr/compare", () => {
     expect(response.body.llmRefine.enabled).toBe(true);
     expect(response.body.llmRefine.refinedText).toBe("hello world");
     expect(response.body.llmRefine.edits).toHaveLength(1);
+    expect(response.body.llmRefine.modelLabel).toBe("ocr-refine-gpt");
   });
 
   it("returns Azure handwritten analysis flags", async () => {

@@ -32,7 +32,7 @@ function parseJsonFromModel(rawContent) {
   }
 }
 
-function normalizeRefinePayload(payload, promptUsed) {
+function normalizeRefinePayload(payload, promptUsed, deploymentLabel) {
   const refinedText = typeof payload?.refinedText === "string" ? payload.refinedText.trim() : "";
   const uncertainTokens = Array.isArray(payload?.uncertainTokens)
     ? payload.uncertainTokens.map((token) => String(token)).filter(Boolean)
@@ -51,7 +51,8 @@ function normalizeRefinePayload(payload, promptUsed) {
     refinedText,
     uncertainTokens,
     edits,
-    promptUsed
+    promptUsed,
+    modelLabel: deploymentLabel
   };
 }
 
@@ -104,7 +105,7 @@ export async function refineOcrTextWithAzureOpenAi({ azureText, tesseractText, p
     const body = await response.json();
     const content = body?.choices?.[0]?.message?.content;
     const parsed = parseJsonFromModel(content);
-    return normalizeRefinePayload(parsed, promptUsed);
+    return normalizeRefinePayload(parsed, promptUsed, deployment);
   } catch (error) {
     if (error instanceof AppError) {
       throw error;

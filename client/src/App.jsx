@@ -272,6 +272,11 @@ export default function App() {
                 Uncertain tokens: <strong>{report.llmRefine.uncertainTokens?.length ?? 0}</strong> | Logged edits:{" "}
                 <strong>{report.llmRefine.edits?.length ?? 0}</strong>
               </p>
+              {report.llmRefine.modelLabel && (
+                <p className="matchStats">
+                  Refined with deployment: <strong>{report.llmRefine.modelLabel}</strong>
+                </p>
+              )}
             </article>
           )}
           <div className="columns">
